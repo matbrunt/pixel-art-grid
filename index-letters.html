@@ -1,0 +1,581 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pixel Picture Grid (Letters)</title>
+<style>
+  :root {
+    --cell: min(52px, 8vw);
+    --ink: #2d2a32;
+    --bg: #fff8e7;
+    --panel: #ffffff;
+    --accent: #ff7a59;
+    --grid-line: #b9b3c9;
+    --hover: #ffe08a;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Comic Sans MS", "Chalkboard SE", "Segoe UI Rounded", "Trebuchet MS", sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+  }
+  header {
+    text-align: center;
+    padding: 12px 8px 4px;
+  }
+  header h1 { margin: 0; font-size: 2rem; }
+  header p { margin: 4px 0 0; font-size: 1.1rem; }
+
+  main {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 20px;
+    justify-content: center;
+    align-items: flex-start;
+    padding: 12px;
+  }
+  .panel {
+    background: var(--panel);
+    border-radius: 18px;
+    padding: 14px;
+    box-shadow: 0 4px 0 #e8dcc0;
+  }
+  h2 { margin: 0 0 10px; font-size: 1.3rem; }
+
+  /* ---------- Grid ---------- */
+  .board {
+    display: grid;
+    grid-template-columns: calc(var(--cell) * 0.7) repeat(10, var(--cell));
+    grid-template-rows: repeat(10, var(--cell)) calc(var(--cell) * 0.7);
+  }
+  .cell {
+    border: 1px solid var(--grid-line);
+    background: #fff;
+    cursor: pointer;
+    padding: 0;
+    transition: background-color 0.12s, transform 0.08s;
+  }
+  .cell:hover { outline: 3px solid var(--accent); outline-offset: -3px; }
+  .cell:active { transform: scale(0.9); }
+  .cell.empty.hl { background: var(--hover); }
+  .label {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: bold;
+    font-size: calc(var(--cell) * 0.42);
+    border-radius: 8px;
+    transition: background-color 0.12s;
+  }
+  .label.x { color: #d84315; }
+  .label.y { color: #1565c0; }
+  .label.hl { background: var(--hover); }
+  .axis-hint {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 8px;
+    font-size: 1.05rem;
+  }
+  .axis-hint .x { color: #d84315; }
+  .axis-hint .y { color: #1565c0; }
+
+  /* ---------- Palette ---------- */
+  .palette {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 14px;
+    justify-content: center;
+    max-width: calc(var(--cell) * 10.7);
+  }
+  .swatch-btn {
+    width: 46px; height: 46px;
+    border-radius: 50%;
+    border: 3px solid #fff;
+    box-shadow: 0 0 0 2px #ccc;
+    cursor: pointer;
+  }
+  .swatch-btn.selected {
+    box-shadow: 0 0 0 4px var(--ink);
+    transform: scale(1.12);
+  }
+  .colour-name {
+    text-align: center;
+    margin-top: 8px;
+    font-size: 1.15rem;
+  }
+
+  .buttons { display: flex; gap: 8px; justify-content: center; margin-top: 12px; }
+  .btn {
+    font: inherit;
+    font-size: 1rem;
+    padding: 8px 14px;
+    border: none;
+    border-radius: 12px;
+    background: #ececf3;
+    cursor: pointer;
+  }
+  .btn:hover { background: #dcdcea; }
+
+  /* ---------- Tables ---------- */
+  .side { display: flex; flex-direction: column; gap: 20px; width: 340px; max-width: 100%; }
+  .table-wrap { max-height: 330px; overflow-y: auto; }
+  table { border-collapse: collapse; width: 100%; font-size: 1.1rem; }
+  th, td { padding: 4px 6px; text-align: center; border-bottom: 1px solid #eee; }
+  th { position: sticky; top: 0; background: #fff; }
+  th.x, td.x { color: #d84315; font-weight: bold; }
+  th.y, td.y { color: #1565c0; font-weight: bold; }
+  .chip {
+    display: inline-block;
+    width: 22px; height: 22px;
+    border-radius: 5px;
+    vertical-align: middle;
+    border: 1px solid rgba(0,0,0,0.2);
+    margin-right: 4px;
+  }
+  .empty-msg { color: #888; font-style: italic; }
+  tr.done { background: #e7f8e7; }
+  tr.done td.tick { color: #2e7d32; font-size: 1.3rem; }
+  tr.target:hover { background: var(--hover); cursor: default; }
+
+  /* ---------- Pictures ---------- */
+  .pictures { display: flex; flex-wrap: wrap; gap: 8px; }
+  .pic-btn {
+    font: inherit;
+    border: 2px solid #eee;
+    background: #fff;
+    border-radius: 14px;
+    padding: 6px 10px;
+    cursor: pointer;
+    display: flex; flex-direction: column; align-items: center;
+    min-width: 72px;
+  }
+  .pic-btn .emoji { font-size: 1.8rem; }
+  .pic-btn .stars { font-size: 0.75rem; }
+  .pic-btn.selected { border-color: var(--accent); background: #fff1ec; }
+  .progress { margin: 8px 0; font-size: 1.1rem; }
+  .bar { height: 12px; background: #eee; border-radius: 6px; overflow: hidden; }
+  .bar > div { height: 100%; background: #66bb6a; width: 0; transition: width 0.3s; }
+  .peek {
+    display: grid;
+    grid-template-columns: repeat(10, 12px);
+    grid-template-rows: repeat(10, 12px);
+    border: 1px solid #ddd;
+    width: max-content;
+    margin-top: 8px;
+  }
+  .peek div { border: 1px solid #f2f2f2; }
+
+  .celebrate {
+    display: none;
+    text-align: center;
+    font-size: 1.4rem;
+    background: #fff3b0;
+    border-radius: 12px;
+    padding: 10px;
+    margin-top: 8px;
+    animation: bounce 0.8s ease infinite alternate;
+  }
+  .celebrate.show { display: block; }
+  @keyframes bounce { from { transform: translateY(0); } to { transform: translateY(-6px); } }
+</style>
+</head>
+<body>
+<header>
+  <h1>🎨 Pixel Picture Grid</h1>
+  <p>Find the square: find the <b style="color:#d84315">letter ➡️</b> first, then go <b style="color:#1565c0">up ⬆️</b> to the number!</p>
+</header>
+
+<main>
+  <section class="panel">
+    <div class="board" id="board"></div>
+    <div class="axis-hint">
+      <span class="y">⬆️ 1 2 3</span>
+      <span class="x">A B C ➡️</span>
+    </div>
+    <div class="palette" id="palette"></div>
+    <div class="colour-name" id="colourName"></div>
+    <div class="buttons">
+      <button class="btn" id="clearBtn">🧽 Clear grid</button>
+    </div>
+  </section>
+
+  <div class="side">
+    <section class="panel">
+      <h2>🖼️ Pictures to make</h2>
+      <div class="pictures" id="pictures"></div>
+      <div id="challenge" style="display:none">
+        <div class="progress" id="progressText"></div>
+        <div class="bar"><div id="progressBar"></div></div>
+        <div class="celebrate" id="celebrate"></div>
+        <div class="table-wrap" style="margin-top:8px">
+          <table>
+            <thead><tr><th></th><th>Colour</th><th class="x">A-J</th><th class="y">1-10</th></tr></thead>
+            <tbody id="targetBody"></tbody>
+          </table>
+        </div>
+        <div class="buttons">
+          <button class="btn" id="peekBtn">👀 Peek at picture</button>
+        </div>
+        <div id="peekWrap" style="display:none; justify-content:center"><div class="peek" id="peek"></div></div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>✏️ My squares</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>#</th><th>Colour</th><th class="x">A-J</th><th class="y">1-10</th></tr></thead>
+          <tbody id="myBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+</main>
+
+<script>
+  const SIZE = 10;
+
+  const COLOURS = {
+    r: { name: "Red",    hex: "#e53935" },
+    o: { name: "Orange", hex: "#fb8c00" },
+    y: { name: "Yellow", hex: "#fdd835" },
+    g: { name: "Green",  hex: "#43a047" },
+    b: { name: "Blue",   hex: "#1e88e5" },
+    p: { name: "Purple", hex: "#8e24aa" },
+    i: { name: "Pink",   hex: "#f48fb1" },
+    n: { name: "Brown",  hex: "#8d6e63" },
+    k: { name: "Black",  hex: "#212121" },
+  };
+
+  // Each picture is drawn as 10 text rows. The FIRST line is the TOP row (Up = 10),
+  // the LAST line is the BOTTOM row (Up = 1). Each letter is a colour from COLOURS, "." is empty.
+  const PICTURES = [
+    { name: "Heart", emoji: "❤️", art: [
+      "..........",
+      "..........",
+      "..........",
+      "...r.r....",
+      "..rrrrr...",
+      "..rrrrr...",
+      "...rrr....",
+      "....r.....",
+      "..........",
+      "..........",
+    ]},
+    { name: "Flower", emoji: "🌷", art: [
+      "..........",
+      "....r.....",
+      "...ryr....",
+      "....r.....",
+      "....g.....",
+      "...gg.....",
+      "....gg....",
+      "....g.....",
+      "..........",
+      "..........",
+    ]},
+    { name: "Fox", emoji: "🦊", art: [
+      "..........",
+      "..o....o..",
+      "..oooooo..",
+      "..okooko..",
+      "...oooo...",
+      "....kk....",
+      "..........",
+      "..........",
+      "..........",
+      "..........",
+    ]},
+    { name: "Turtle", emoji: "🐢", art: [
+      "..........",
+      "..........",
+      "...gggg...",
+      "..gyggyg..",
+      "..ggggggnn",
+      "...n..n...",
+      "..........",
+      "..........",
+      "..........",
+      "..........",
+    ]},
+    { name: "Rabbit", emoji: "🐰", art: [
+      "..........",
+      "...n..n...",
+      "...n..n...",
+      "...nnnn...",
+      "...knnk...",
+      "...nnnn...",
+      "....ii....",
+      "...nnnn...",
+      "..........",
+      "..........",
+    ]},
+    { name: "Fish", emoji: "🐟", art: [
+      "..........",
+      "..........",
+      "..........",
+      "...ooo..o.",
+      "..okooooo.",
+      "..ooooooo.",
+      "...ooo..o.",
+      "..........",
+      "..........",
+      "..........",
+    ]},
+    { name: "Boat", emoji: "⛵", art: [
+      "..........",
+      "..........",
+      "....r.....",
+      "....rr....",
+      "....rrr...",
+      "....n.....",
+      ".nnnnnnnn.",
+      "..nnnnnn..",
+      "..........",
+      "..........",
+    ]},
+    { name: "Tree", emoji: "🌳", art: [
+      "..........",
+      "....gg....",
+      "...gggg...",
+      "..ggrggg..",
+      "..ggggrg..",
+      "...gggg...",
+      "....nn....",
+      "....nn....",
+      "..........",
+      "..........",
+    ]},
+    { name: "Person", emoji: "🧒", art: [
+      "..........",
+      "...nnn....",
+      "...iii....",
+      ".bbbbbbb..",
+      "...bbb....",
+      "...bbb....",
+      "...p.p....",
+      "...p.p....",
+      "..kk.kk...",
+      "..........",
+    ]},
+    { name: "Cat", emoji: "🐱", art: [
+      "..........",
+      "..o....o..",
+      "..oooooo..",
+      "..okooko..",
+      "..oooooo..",
+      "..ooiioo..",
+      "...oooo...",
+      "..........",
+      "..........",
+      "..........",
+    ]},
+  ];
+
+  // Turn the drawings into lists of { x, y, c }
+  const colourOrder = Object.keys(COLOURS);
+  PICTURES.forEach(pic => {
+    const cells = [];
+    pic.art.forEach((line, rowIndex) => {
+      const y = SIZE - rowIndex;
+      [...line].forEach((ch, colIndex) => {
+        if (ch !== ".") cells.push({ x: colIndex + 1, y, c: ch });
+      });
+    });
+    // Group by colour, then top to bottom, then left to right
+    cells.sort((a, b) =>
+      colourOrder.indexOf(a.c) - colourOrder.indexOf(b.c) || b.y - a.y || a.x - b.x);
+    pic.cells = cells;
+    pic.stars = cells.length <= 16 ? 1 : cells.length <= 24 ? 2 : 3;
+  });
+
+  // ---------- State ----------
+  const filled = new Map();       // "x,y" -> colour key (insertion order = order filled)
+  let currentColour = "r";
+  let currentPicture = null;
+
+  const key = (x, y) => `${x},${y}`;
+  const letter = x => String.fromCharCode(64 + Number(x)); // 1 -> A, 2 -> B, ... 10 -> J
+  const cellEls = {};
+  const xLabels = {};
+  const yLabels = {};
+
+  // ---------- Build the board ----------
+  const board = document.getElementById("board");
+  for (let y = SIZE; y >= 1; y--) {
+    const yl = document.createElement("div");
+    yl.className = "label y";
+    yl.textContent = y;
+    yLabels[y] = yl;
+    board.appendChild(yl);
+    for (let x = 1; x <= SIZE; x++) {
+      const cell = document.createElement("button");
+      cell.className = "cell empty";
+      cell.title = `${letter(x)}${y}`;
+      cell.addEventListener("click", () => toggle(x, y));
+      cell.addEventListener("mouseenter", () => highlight(x, y, true));
+      cell.addEventListener("mouseleave", () => highlight(x, y, false));
+      cellEls[key(x, y)] = cell;
+      board.appendChild(cell);
+    }
+  }
+  board.appendChild(document.createElement("div"));
+  for (let x = 1; x <= SIZE; x++) {
+    const xl = document.createElement("div");
+    xl.className = "label x";
+    xl.textContent = letter(x);
+    xLabels[x] = xl;
+    board.appendChild(xl);
+  }
+
+  function highlight(x, y, on) {
+    xLabels[x].classList.toggle("hl", on);
+    yLabels[y].classList.toggle("hl", on);
+  }
+
+  function toggle(x, y) {
+    const k = key(x, y);
+    if (filled.has(k)) filled.delete(k);
+    else filled.set(k, currentColour);
+    render();
+  }
+
+  // ---------- Palette ----------
+  const palette = document.getElementById("palette");
+  Object.entries(COLOURS).forEach(([k, col]) => {
+    const btn = document.createElement("button");
+    btn.className = "swatch-btn";
+    btn.style.background = col.hex;
+    btn.title = col.name;
+    btn.dataset.key = k;
+    btn.addEventListener("click", () => { currentColour = k; renderPalette(); });
+    palette.appendChild(btn);
+  });
+  function renderPalette() {
+    palette.querySelectorAll(".swatch-btn").forEach(b =>
+      b.classList.toggle("selected", b.dataset.key === currentColour));
+    const col = COLOURS[currentColour];
+    document.getElementById("colourName").innerHTML =
+      `My colour: <span class="chip" style="background:${col.hex}"></span><b>${col.name}</b>`;
+  }
+
+  // ---------- Pictures ----------
+  const picturesEl = document.getElementById("pictures");
+  PICTURES.forEach((pic, i) => {
+    const btn = document.createElement("button");
+    btn.className = "pic-btn";
+    btn.innerHTML = `<span class="emoji">${pic.emoji}</span><span>${pic.name}</span><span class="stars">${"⭐".repeat(pic.stars)}</span>`;
+    btn.addEventListener("click", () => choosePicture(i));
+    picturesEl.appendChild(btn);
+  });
+
+  function choosePicture(i) {
+    if (currentPicture === PICTURES[i]) {
+      currentPicture = null;
+    } else {
+      currentPicture = PICTURES[i];
+      if (filled.size > 0 && confirm("Start with an empty grid for this picture?")) filled.clear();
+      // Pick the first colour the picture needs
+      currentColour = currentPicture.cells[0].c;
+      renderPalette();
+    }
+    picturesEl.querySelectorAll(".pic-btn").forEach((b, j) =>
+      b.classList.toggle("selected", PICTURES[j] === currentPicture));
+    document.getElementById("peekWrap").style.display = "none";
+    buildPeek();
+    render();
+  }
+
+  function buildPeek() {
+    const peek = document.getElementById("peek");
+    peek.innerHTML = "";
+    if (!currentPicture) return;
+    currentPicture.art.forEach(line => [...line].forEach(ch => {
+      const d = document.createElement("div");
+      if (ch !== ".") d.style.background = COLOURS[ch].hex;
+      peek.appendChild(d);
+    }));
+  }
+
+  document.getElementById("peekBtn").addEventListener("click", () => {
+    const w = document.getElementById("peekWrap");
+    w.style.display = w.style.display === "none" ? "flex" : "none";
+  });
+
+  document.getElementById("clearBtn").addEventListener("click", () => {
+    if (filled.size === 0 || confirm("Clear all the squares?")) {
+      filled.clear();
+      render();
+    }
+  });
+
+  // ---------- Rendering ----------
+  const colourCell = c =>
+    `<td><span class="chip" style="background:${COLOURS[c].hex}"></span>${COLOURS[c].name}</td>`;
+
+  function render() {
+    // Grid
+    for (const [k, el] of Object.entries(cellEls)) {
+      const c = filled.get(k);
+      el.style.background = c ? COLOURS[c].hex : "";
+      el.classList.toggle("empty", !c);
+    }
+
+    // My squares table
+    const myBody = document.getElementById("myBody");
+    if (filled.size === 0) {
+      myBody.innerHTML = `<tr><td colspan="4" class="empty-msg">Click a square to colour it in!</td></tr>`;
+    } else {
+      let n = 0;
+      myBody.innerHTML = [...filled].map(([k, c]) => {
+        const [x, y] = k.split(",");
+        n++;
+        return `<tr><td>${n}</td>${colourCell(c)}<td class="x">${letter(x)}</td><td class="y">${y}</td></tr>`;
+      }).join("");
+      myBody.parentElement.parentElement.scrollTop = 1e6;
+    }
+
+    // Picture table
+    const challenge = document.getElementById("challenge");
+    if (!currentPicture) { challenge.style.display = "none"; return; }
+    challenge.style.display = "block";
+
+    const cells = currentPicture.cells;
+    let done = 0;
+    const targetBody = document.getElementById("targetBody");
+    targetBody.innerHTML = cells.map(({ x, y, c }) => {
+      const ok = filled.get(key(x, y)) === c;
+      if (ok) done++;
+      return `<tr class="target ${ok ? "done" : ""}" data-x="${x}" data-y="${y}">
+        <td class="tick">${ok ? "✔" : ""}</td>${colourCell(c)}
+        <td class="x">${letter(x)}</td><td class="y">${y}</td></tr>`;
+    }).join("");
+    targetBody.querySelectorAll("tr").forEach(tr => {
+      const x = +tr.dataset.x, y = +tr.dataset.y;
+      tr.addEventListener("mouseenter", () => highlight(x, y, true));
+      tr.addEventListener("mouseleave", () => highlight(x, y, false));
+    });
+
+    document.getElementById("progressText").innerHTML =
+      `${currentPicture.emoji} <b>${currentPicture.name}</b>: ${done} of ${cells.length} squares done`;
+    document.getElementById("progressBar").style.width = `${(done / cells.length) * 100}%`;
+
+    const extra = [...filled.keys()].filter(k =>
+      !cells.some(t => key(t.x, t.y) === k)).length;
+    const cel = document.getElementById("celebrate");
+    if (done === cells.length && extra === 0) {
+      cel.innerHTML = `🎉 Hooray! You made a ${currentPicture.name}! ${currentPicture.emoji}`;
+      cel.classList.add("show");
+    } else {
+      cel.classList.remove("show");
+    }
+  }
+
+  renderPalette();
+  render();
+</script>
+</body>
+</html>
